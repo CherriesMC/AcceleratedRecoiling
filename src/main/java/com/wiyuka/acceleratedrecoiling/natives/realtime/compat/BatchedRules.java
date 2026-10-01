@@ -4,7 +4,6 @@ import com.wiyuka.acceleratedrecoiling.ArLog;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.index.IndexedEntity;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.core.Holder;
-import net.minecraft.util.ClassInstanceMultiMap;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,7 +12,6 @@ import net.minecraft.world.level.EntityGetter;
 import net.minecraft.world.level.CommonLevelAccessor;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.entity.EntitySectionStorage;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.ServerScoreboard;
@@ -94,11 +92,6 @@ public final class BatchedRules {
 
     public static boolean plain(Class<?> type) {
         return PLAIN.get(type);
-    }
-
-    public static boolean orderedSections() {
-        return CLEAN.get(EntitySection.class)
-                && CLEAN.get(ClassInstanceMultiMap.class);
     }
 
     private static final ClassValue<Boolean> SOFT = new ClassValue<>() {
