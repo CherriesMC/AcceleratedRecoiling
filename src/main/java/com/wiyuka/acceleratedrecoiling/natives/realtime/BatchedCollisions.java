@@ -1,10 +1,10 @@
 package com.wiyuka.acceleratedrecoiling.natives.realtime;
 
+import com.wiyuka.acceleratedrecoiling.config.FoldConfig;
 import com.wiyuka.acceleratedrecoiling.mixin.BatchedLevelAccess;
-import com.wiyuka.acceleratedrecoiling.mixin.RealtimeGetterAccess;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.compat.BatchedRules;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.index.IndexedEntity;
-import com.wiyuka.acceleratedrecoiling.natives.realtime.index.IndexedSection;
+import com.wiyuka.acceleratedrecoiling.natives.realtime.index.IndexedLookup;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.index.RealtimeSection;
 import java.lang.ref.Reference;
 import java.nio.ByteBuffer;
@@ -12,16 +12,12 @@ import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.AbortableIterationConsumer.Continuation;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.entity.EntitySectionStorage;
-import net.minecraft.world.level.entity.LevelEntityGetterAdapter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.config.NeoForgeServerConfig;
 
 public final class BatchedCollisions {
     private static final int SECTION_ADDRESS_OFFSET = 0;
@@ -92,16 +88,15 @@ public final class BatchedCollisions {
 
         var getter = ((BatchedLevelAccess) level).ar$entities();
 
-        if (getter.getClass() != LevelEntityGetterAdapter.class) return false;
-        var access = (RealtimeGetterAccess<Entity>) getter;
+        if (!(getter instanceof IndexedLookup lookup)) return false;
 
         boolean[] empty = { true };
-        access.ar$sectionStorage().forEachAccessibleNonEmptySection(area.inflate(1.0E-7), section -> {
-            if (!((IndexedSection) section).ar$realtimeSection().softOnly(section)) {
+        lookup.ar$forEachSection(area.inflate(1.0E-7), section -> {
+            if (!section.softOnly()) {
                 empty[0] = false;
-                return Continuation.ABORT;
+                return false;
             }
-            return Continuation.CONTINUE;
+            return true;
         });
         if (empty[0] && !(area.getSize() < 1.0E-7)) {
             Profiler.get().incrementCounter("getEntities");
@@ -120,10 +115,7 @@ public final class BatchedCollisions {
             return false;
         }
         var getter = ((BatchedLevelAccess) level).ar$entities();
-        if (getter.getClass() != LevelEntityGetterAdapter.class) return false;
-        var access = (RealtimeGetterAccess<Entity>) getter;
-
-        var storage = access.ar$sectionStorage();
+        if (!(getter instanceof IndexedLookup storage)) return false;
 
         var frames = FRAMES.get();
         Frame frame = frames.pollFirst();
@@ -149,29 +141,28 @@ public final class BatchedCollisions {
     private static boolean canPush(LivingEntity source) {
         return source.level().getClass() == ServerLevel.class
                 && BatchedRules.cleanWorld()
-                && !NeoForgeServerConfig.INSTANCE.fullBoundingBoxLadders.get()
+                && !FoldConfig.fullBoundingBoxLadders
                 && BatchedRules.classify(source, true) == BatchedRules.PUSHABLE;
     }
 
     private static boolean collectSections(Frame frame,
-                                           EntitySectionStorage<Entity> storage,
+                                           IndexedLookup storage,
                                            AABB bounds,
                                            long epoch) {
         boolean[] supported = { true };
         frame.entryCount = 0;
 
-        storage.forEachAccessibleNonEmptySection(bounds, section -> {
-            var index = ((IndexedSection) section).ar$realtimeSection();
-            var view = index.view(section);
+        storage.ar$forEachSection(bounds, section -> {
+            var view = section.view();
             if (view == null) {
                 supported[0] = false;
-                return Continuation.ABORT;
+                return false;
             }
 
-            index.prepareBatch(epoch);
+            section.prepareBatch(epoch);
             frame.sections.add(view.retain());
             frame.entryCount = Math.addExact(frame.entryCount, view.count());
-            return Continuation.CONTINUE;
+            return true;
         });
 
         return supported[0];

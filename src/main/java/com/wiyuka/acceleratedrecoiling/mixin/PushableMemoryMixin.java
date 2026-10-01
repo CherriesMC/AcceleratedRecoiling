@@ -2,11 +2,11 @@ package com.wiyuka.acceleratedrecoiling.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.wiyuka.acceleratedrecoiling.config.FoldConfig;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.compat.BatchedRules;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.PushableMemoryEntity;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.RealtimeNative;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.common.config.NeoForgeServerConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,10 +42,10 @@ public abstract class PushableMemoryMixin implements PushableMemoryEntity {
         return !ar$rememberClimbable(entity, entity.onClimbable(), epoch);
     }
 
-    @WrapOperation(method = "isPushable", at = @At(value = "INVOKE",
+    @WrapOperation(method = "isCollidable(Z)Z", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;onClimbable()Z"))
     private boolean ar$memoizedClimbable(LivingEntity entity, Operation<Boolean> original) {
-        if (!RealtimeNative.isEnabled() || NeoForgeServerConfig.INSTANCE.fullBoundingBoxLadders.get()
+        if (!RealtimeNative.isEnabled() || FoldConfig.fullBoundingBoxLadders
                 || !BatchedRules.plain(entity.getClass())) {
             return original.call(entity);
         }

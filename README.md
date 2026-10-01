@@ -1,6 +1,6 @@
 # 加速碰撞 (Accelerated Recoiling)
 
-加速碰撞是一个 Minecraft 服务端实体碰撞优化模组，以保留原版实体推挤和挤压规则为前提，降低碰撞查询开销
+加速碰撞是一个适用于 LeavesMC 的 Minecraft 服务端实体碰撞优化插件，以保留原版实体推挤和挤压规则为前提，降低碰撞查询开销
 
 官方交流群：1023713677
 
@@ -13,7 +13,7 @@
 
 ### 与原版对比
 
-环境: Windows x64、Minecraft 1.21.8 / NeoForge 21.8.49
+环境: Windows x64、Minecraft 1.21.8 / LeavesMC
 
 实体在 2×2 围栏内持续施加水平速度，保留实体tick 清空AI目标 关闭重力 关闭挤压伤害
 
@@ -35,23 +35,26 @@
 
 ## 环境与安装
 
-将模组 JAR 放入游戏实例或服务端的 `mods` 目录
+需要 LeavesMC 1.21.8 服务端，并以 `-Dleavesclip.enable.mixin=true` 启动（LeavesMC 自带的 `runLeavesclip` 任务已默认开启）。
+
+将插件 JAR 放入服务端的 `plugins` 目录。
 
 ## 配置
 
-可以在模组配置界面开关实体碰撞优化，也可以编辑游戏实例根目录的 `acceleratedRecoiling.json`：
+首次启动后会在 `plugins/AcceleratedRecoiling/config.yml` 生成配置文件：
 
-```json
-{
-  "enableEntityCollision": true
-}
+```yaml
+enable-entity-collision: true
+full-bounding-box-ladders: false
 ```
 
-设为 `false` 可关闭优化，恢复原版碰撞流程。
+`enable-entity-collision` 设为 `false` 可关闭优化，恢复原版碰撞流程。
 
 ## 构建
 
-使用 JDK 21
+使用 JDK 21。
+
+本插件直接以 Mojang 映射编译 NMS，而 `org.leavesmc.leaves:leaves-server` 并未发布到 Maven，因此需要一份本地构建的 Leaves 服务端 jar。先在 LeavesMC 源码中构建出 `leaves-server/build/libs/leaves-server-<version>.jar`，再通过 `gradle.properties` 的 `leaves_server_jar` 指向它（默认 `../LeapMC/leaves-server/build/libs/leaves-server-1.21.8-R0.1-SNAPSHOT.jar`），或使用 `-Pleaves_server_jar=<path>` 覆盖。
 
 ```
 ./gradlew jar

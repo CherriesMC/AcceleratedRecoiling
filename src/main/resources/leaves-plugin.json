@@ -1,0 +1,20 @@
+{
+  "name": "AcceleratedRecoiling",
+  "version": "${version}",
+  "description": "${description}",
+  "main": "com.wiyuka.accrecoiling.AcceleratedRecoiling",
+  "api-version": "1.21.8",
+  "author": "wiyuka",
+  "features": {
+    "required": [
+      "mixin"
+    ]
+  },
+  "mixin": {
+    "package-name": "com.wiyuka.acceleratedrecoiling",
+    "mixins": [
+      "acceleratedrecoiling.mixins.json"
+    ],
+    "access-widener": "acceleratedrecoiling.accesswidener"
+  }
+}

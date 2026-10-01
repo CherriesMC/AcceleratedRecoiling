@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.compat.BatchedRules;
+import com.wiyuka.acceleratedrecoiling.natives.realtime.compat.TagMembership;
 
 @Mixin(Holder.Reference.class)
 public abstract class ClimbableTagMixin<T> {
@@ -43,9 +44,5 @@ public abstract class ClimbableTagMixin<T> {
             ar$climbableMembership = new TagMembership<>(current, result);
         }
         return result;
-    }
-
-    @Unique
-    private record TagMembership<T>(Set<TagKey<T>> tags, boolean member) {
     }
 }

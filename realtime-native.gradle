@@ -99,7 +99,10 @@ tasks.register('testRealtimeKernel', Exec) {
 def copyNativeLibraries = tasks.register('copyRealtimeNative', Sync) {
     dependsOn compileTasks.values()
     libraries.each { platform, library ->
-        from(library) { into "natives/${platform}" }
+        // Staged under the plugin's mixin package prefix so Leavesclip copies the
+        // binaries into the extracted mixin jar. RealtimeNative is loaded by the
+        // mixin classloader, which can only see the mixin jar (not the plugin jar).
+        from(library) { into "com/wiyuka/acceleratedrecoiling/natives/${platform}" }
     }
     into nativeResources
 }

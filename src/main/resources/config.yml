@@ -1,0 +1,10 @@
+# AcceleratedRecoiling configuration.
+
+# Master switch for the native batched entity-collision path.
+# When false, vanilla collision handling is used.
+enable-entity-collision: true
+
+# When true, entities are excluded from the batched collision path while they
+# are touching a ladder, falling back to vanilla behaviour for exact
+# full-bounding-box ladder collisions. Leave false for maximum performance.
+full-bounding-box-ladders: false

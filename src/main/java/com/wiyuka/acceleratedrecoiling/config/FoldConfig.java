@@ -1,44 +1,22 @@
 package com.wiyuka.acceleratedrecoiling.config;
 
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.wiyuka.acceleratedrecoiling.AcceleratedRecoiling;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
+/**
+ * Runtime configuration for the collision optimization.
+ *
+ * <p>The values are bridged from the Bukkit {@code config.yml} through system
+ * properties. This indirection is required because the plugin main class and
+ * the mixin-loaded runtime live in different classloaders and cannot share
+ * static fields. The plugin sets the properties in {@code onEnable()}, which
+ * runs before any world is ticked, so they are always populated before this
+ * class is initialized.</p>
+ */
 public final class FoldConfig {
-    public static volatile boolean enableEntityCollision = true;
-    private static final Path CONFIG_FILE = Path.of("acceleratedRecoiling.json");
+    public static final boolean enableEntityCollision =
+            Boolean.parseBoolean(System.getProperty("acceleratedrecoiling.enableEntityCollision", "true"));
+
+    public static final boolean fullBoundingBoxLadders =
+            Boolean.parseBoolean(System.getProperty("acceleratedrecoiling.fullBoundingBoxLadders", "false"));
 
     private FoldConfig() {
-    }
-
-    public static void loadConfig() {
-        enableEntityCollision = true;
-        if (!Files.exists(CONFIG_FILE)) {
-            saveConfig();
-            return;
-        }
-
-        try {
-            JsonObject json = JsonParser.parseString(Files.readString(CONFIG_FILE)).getAsJsonObject();
-            if (json.has("enableEntityCollision")) {
-                enableEntityCollision = json.get("enableEntityCollision").getAsBoolean();
-            }
-        } catch (IOException | RuntimeException e) {
-            AcceleratedRecoiling.LOGGER.warn("Cannot read collision config; using defaults", e);
-        }
-    }
-
-    public static void saveConfig() {
-        JsonObject json = new JsonObject();
-        json.addProperty("enableEntityCollision", enableEntityCollision);
-        try {
-            Files.writeString(CONFIG_FILE, new GsonBuilder().setPrettyPrinting().create().toJson(json));
-        } catch (IOException e) {
-            AcceleratedRecoiling.LOGGER.error("Cannot save collision config", e);
-        }
     }
 }

@@ -1,91 +1,113 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        maven { url = 'https://repo.leavesmc.org/releases' }
+    }
+    dependencies {
+        // Provides the Fabric access-widener + ASM used to widen the server jar
+        // for compilation, matching what the Leavesclip launcher applies at runtime.
+        classpath 'org.leavesmc:leavesclip:3.0.10'
+    }
+}
+
 plugins {
     id 'java-library'
     id 'maven-publish'
     id 'idea'
-    id 'net.neoforged.moddev' version '2.0.115'
 }
 
-version = mod_version
-group = mod_group_id
+version = plugin_version
+group = plugin_group_id
 
 repositories {
     mavenLocal()
     mavenCentral()
+    maven { url = 'https://repo.leavesmc.org/snapshots/' }
+    maven { url = 'https://repo.leavesmc.org/releases' }
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
 }
 
 base {
-    archivesName = mod_id
+    archivesName = plugin_id
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-neoForge {
-    version = project.neo_version
+def leavesServerJar = file(leaves_server_jar)
+def accessWidenerFile = file('src/main/resources/acceleratedrecoiling.accesswidener')
+def widenedServerJar = layout.buildDirectory.file('aw/leaves-server-mojmap-aw.jar')
 
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
+// Leaves does not publish its Mojang-mapped server classes to Maven, and the
+// access widener is only applied at runtime by the Leavesclip launcher. To let
+// javac see the widened members (e.g. LivingEntity#doPush) we build a widened
+// copy of the locally built server jar and compile against that.
+def prepareLeavesServerJar = tasks.register('prepareLeavesServerJar') {
+    onlyIf { leavesServerJar.exists() }
+    inputs.file(leavesServerJar)
+    inputs.file(accessWidenerFile)
+    outputs.file(widenedServerJar)
+    doLast {
+        def accessWidener = new net.fabricmc.accesswidener.AccessWidener()
+        new net.fabricmc.accesswidener.AccessWidenerReader(accessWidener)
+                .read(accessWidenerFile.newReader('UTF-8'), 'named')
+
+        def outputFile = widenedServerJar.get().asFile
+        outputFile.parentFile.mkdirs()
+
+        new java.util.zip.ZipInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(leavesServerJar))).withCloseable { input ->
+            new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(outputFile))).withCloseable { output ->
+                byte[] buffer = new byte[8192]
+                def entry
+                while ((entry = input.nextEntry) != null) {
+                    output.putNextEntry(new java.util.zip.ZipEntry(entry.name))
+                    if (entry.name.endsWith('.class') && entry.name.startsWith('net/minecraft/')) {
+                        def reader = new org.objectweb.asm.ClassReader(input.readAllBytes())
+                        def writer = new org.objectweb.asm.ClassWriter(0)
+                        def visitor = net.fabricmc.accesswidener.AccessWidenerClassVisitor.createClassVisitor(org.objectweb.asm.Opcodes.ASM9, writer, accessWidener)
+                        reader.accept(visitor, 0)
+                        output.write(writer.toByteArray())
+                    } else {
+                        int read
+                        while ((read = input.read(buffer)) > 0) {
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                    output.closeEntry()
+                }
+            }
+        }
     }
+}
 
-    runs {
-        client {
-            client()
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
-
-        server {
-            server()
-            programArgument '--nogui'
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
-
-        gameTestServer {
-            type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
-
-        configureEach {
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
-            logLevel = org.slf4j.event.Level.DEBUG
-        }
+dependencies {
+    // Bukkit/Paper-facing plugin API (JavaPlugin, config, events).
+    compileOnly "org.leavesmc.leaves:leaves-api:${leaves_version}"
+    // Server libraries (fastutil, guava, netty, adventure, log4j, ...).
+    compileOnly "org.leavesmc.leaves:dev-bundle:${leaves_version}"
+    // Bundles Sponge Mixin, MixinExtras, ASM and the Fabric access-widener,
+    // all provided at runtime by the Leavesclip launcher.
+    compileOnly "org.leavesmc:leavesclip:${leavesclip_version}"
+    // Mojang-mapped server (NMS + Bukkit) classes, widened for compilation.
+    if (leavesServerJar.exists()) {
+        compileOnly files(prepareLeavesServerJar)
+    } else {
+        logger.warn("Leaves server jar not found at ${leavesServerJar}. Build it first " +
+                "(e.g. `./gradlew :leaves-server:jar` in the Leaves checkout) or set `leaves_server_jar`.")
     }
+}
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
+def replaceProperties = [
+        version    : project.version,
+        description: plugin_description
+]
+tasks.named('processResources', ProcessResources) {
+    inputs.properties replaceProperties
+    filesMatching('leaves-plugin.json') {
+        expand replaceProperties
     }
-
-    accessTransformers.from(
-            layout.buildDirectory.file('generated/sources/modMetadata/META-INF/accesstransformer.cfg'))
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
-
-tasks.named('createMinecraftArtifacts') {
-    dependsOn 'generateModMetadata'
-}
-
-var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
-    var replaceProperties = [minecraft_version      : minecraft_version,
-                             minecraft_version_range: minecraft_version_range,
-                             neo_version            : neo_version,
-                             neo_version_range      : neo_version_range,
-                             loader_version_range   : loader_version_range,
-                             mod_id                 : mod_id,
-                             mod_name               : mod_name,
-                             mod_license            : mod_license,
-                             mod_version            : mod_version,
-                             mod_authors            : mod_authors,
-                             mod_description        : mod_description]
-    inputs.properties replaceProperties
-    expand replaceProperties
-    from "src/main/templates"
-    into "build/generated/sources/modMetadata"
-}
-
-sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
 
 publishing {
     publications {

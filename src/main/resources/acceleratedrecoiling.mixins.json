@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "com.wiyuka.acceleratedrecoiling.mixin",
   "compatibilityLevel": "JAVA_21",
+  "target": "@env(PREINIT)",
   "mixins": [
     "EntityMixin",
     "PushableMemoryMixin",
@@ -14,14 +15,10 @@
     "BatchedLevelAccess",
     "BatchedLivingEntityMixin",
     "BatchedMovementMixin",
-    "RealtimeGetterAccess",
-    "RealtimeSectionMixin"
+    "MoonriseChunkAccess",
+    "MoonriseLookupAccess"
   ],
-  "client": [],
   "injectors": {
     "defaultRequire": 1
-  },
-  "overwrites": {
-    "requireAnnotations": true
   }
 }

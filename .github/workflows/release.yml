@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'mod_version to build (also used as the release tag). Leave empty to read gradle.properties.'
+        description: 'plugin_version to build (also used as the release tag). Leave empty to read gradle.properties.'
         required: false
         type: string
 
@@ -41,9 +41,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          from_properties=$(grep -E '^mod_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
+          from_properties=$(grep -E '^plugin_version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]')
           if [ -z "$from_properties" ]; then
-            echo "mod_version not found in gradle.properties" >&2
+            echo "plugin_version not found in gradle.properties" >&2
             exit 1
           fi
 
@@ -115,7 +115,10 @@ jobs:
           #     the same command list as the build, not on the following line.
           set +e
           set -o pipefail
-          cmd //c "gradlew.bat clean jar -Pmod_version=${{ steps.version.outputs.version }} -Porg.gradle.jvmargs=-Xmx4G --no-daemon --stacktrace" 2>&1 | tee /tmp/ar-build.log
+          # NOTE: This plugin compiles against Mojang-mapped NMS, so a locally built
+          # Leaves server jar must be available. Point the leaves_server_jar gradle
+          # property at it (see README "构建") or pass -Pleaves_server_jar=<path>.
+          cmd //c "gradlew.bat clean jar -Pplugin_version=${{ steps.version.outputs.version }} -Porg.gradle.jvmargs=-Xmx4G --no-daemon --stacktrace" 2>&1 | tee /tmp/ar-build.log
           status=$?
           echo "gradle exit status: $status"
           exit "$status"
@@ -166,32 +169,32 @@ jobs:
             exit 1
           fi
           jar="${jars[0]}"
-          echo "Releasing $TAG from $GITHUB_SHA (mod_version=$VERSION)"
+          echo "Releasing $TAG from $GITHUB_SHA (plugin_version=$VERSION)"
 
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "Release $TAG exists, uploading asset"
             gh release upload "$TAG" "$jar" --clobber
           else
             echo "Creating release $TAG"
-            gh release create "$TAG" "$jar" --target "$GITHUB_SHA" --title "$TAG" --notes "Built from $GITHUB_SHA with mod_version=$VERSION."
+            gh release create "$TAG" "$jar" --target "$GITHUB_SHA" --title "$TAG" --notes "Built from $GITHUB_SHA with plugin_version=$VERSION."
           fi
 
-      - name: Publish to CurseForge and Modrinth
-        # Tag pushes only, so a manual run can never publish a version by accident.
-        # mc-publish handles both platforms and cross-posts them as one version.
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: Kir-Antipov/mc-publish@v3.3
-        with:
-          files: build/libs/!(*-sources|*-javadoc).jar
-
-          name: AcceleratedRecoiling ${{ steps.version.outputs.version }}
-          version: ${{ steps.version.outputs.version }}
-          version-type: ${{ steps.version.outputs.release_type }}
-          loaders: neoforge
-          game-versions: |
-            ${{ steps.version.outputs.mc_version }}
-
-          curseforge-id: '1374622'
-          modrinth-id: 'mMXtqi5e'
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+      # NOTE: The original mod published to the upstream author's CurseForge
+      # (1374622) and Modrinth (mMXtqi5e) projects. A fork must not publish there.
+      # Configure your own project ids below and re-enable this step if desired.
+      #
+      # - name: Publish to CurseForge and Modrinth
+      #   if: startsWith(github.ref, 'refs/tags/')
+      #   uses: Kir-Antipov/mc-publish@v3.3
+      #   with:
+      #     files: build/libs/!(*-sources|*-javadoc).jar
+      #     name: AcceleratedRecoiling ${{ steps.version.outputs.version }}
+      #     version: ${{ steps.version.outputs.version }}
+      #     version-type: ${{ steps.version.outputs.release_type }}
+      #     loaders: paper
+      #     game-versions: |
+      #       ${{ steps.version.outputs.mc_version }}
+      #     curseforge-id: '<your project id>'
+      #     modrinth-id: '<your project id>'
+      #     curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+      #     modrinth-token: ${{ secrets.MODRINTH_TOKEN }}

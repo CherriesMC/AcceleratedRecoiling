@@ -1,6 +1,6 @@
 package com.wiyuka.acceleratedrecoiling.natives.realtime.compat;
 
-import com.wiyuka.acceleratedrecoiling.AcceleratedRecoiling;
+import com.wiyuka.acceleratedrecoiling.ArLog;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.index.IndexedEntity;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.core.Holder;
@@ -20,8 +20,6 @@ import net.minecraft.server.ServerScoreboard;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.tags.BlockTags;
-import net.neoforged.neoforge.common.extensions.IBlockExtension;
-import net.neoforged.neoforge.common.CommonHooks;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 
 public final class BatchedRules {
@@ -51,9 +49,8 @@ public final class BatchedRules {
                     for (var applied : info.getAppliedMixins()) {
                         String mixin = applied.getClassName();
                         if (!mixin.startsWith("com.wiyuka.acceleratedrecoiling.mixin.")
-                                && !mixin.startsWith("com.wiyuka.acceleratedrecoiling.collisiontest.mixin.")
-                                && !LithiumCompatibility.allows(mixin)) {
-                            AcceleratedRecoiling.LOGGER.debug("Collision optimization disabled for {} by {}",
+                                && !mixin.startsWith("com.wiyuka.acceleratedrecoiling.collisiontest.mixin.")) {
+                            ArLog.LOGGER.debug("Collision optimization disabled for {} by {}",
                                     type.getName(), mixin);
                             return false;
                         }
@@ -67,7 +64,7 @@ public final class BatchedRules {
 
                 throw new IllegalStateException("Missing class metadata");
             } catch (RuntimeException | LinkageError e) {
-                AcceleratedRecoiling.LOGGER.warn("Could not check collision compatibility for {}; using vanilla collisions",
+                ArLog.LOGGER.warn("Could not check collision compatibility for {}; using vanilla collisions",
                         type.getName(), e);
                 return false;
             }
@@ -91,7 +88,7 @@ public final class BatchedRules {
     private static final ClassValue<Boolean> PLAIN_BLOCK = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
-            return CLEAN.get(type) && CollisionMethods.inherited(type, "ladder");
+            return CLEAN.get(type);
         }
     };
 
@@ -120,8 +117,7 @@ public final class BatchedRules {
                 && CLEAN.get(EntitySectionStorage.class) && CLEAN.get(BlockState.class)
                 && CLEAN.get(Holder.Reference.class) && CLEAN.get(Scoreboard.class)
                 && CLEAN.get(ServerScoreboard.class) && CLEAN.get(SynchedEntityData.class)
-                && CLEAN.get(IBlockExtension.class) && CLEAN.get(CommonHooks.class) && CLEAN.get(EntityGetter.class)
-                && CLEAN.get(CommonLevelAccessor.class);
+                && CLEAN.get(EntityGetter.class) && CLEAN.get(CommonLevelAccessor.class);
     }
 
     public static int classify(Entity entity) {

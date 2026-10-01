@@ -1,6 +1,6 @@
 package com.wiyuka.acceleratedrecoiling.natives.realtime;
 
-import com.wiyuka.acceleratedrecoiling.AcceleratedRecoiling;
+import com.wiyuka.acceleratedrecoiling.ArLog;
 import com.wiyuka.acceleratedrecoiling.config.FoldConfig;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -48,9 +48,9 @@ public final class RealtimeNative {
             kernel = Kernel.fromNativeId(selectedKernel);
             quantizationThreshold = quantizationMinEntities();
             loaded = true;
-            AcceleratedRecoiling.LOGGER.info("NATIVE_BATCHED initialized: {}", kernelName());
+            ArLog.LOGGER.info("NATIVE_BATCHED initialized: {}", kernelName());
         } catch (IOException | RuntimeException | LinkageError e) {
-            AcceleratedRecoiling.LOGGER.warn("Native collision initialization failed; using vanilla collisions", e);
+            ArLog.LOGGER.warn("Native collision initialization failed; using vanilla collisions", e);
         }
     }
 
@@ -79,7 +79,9 @@ public final class RealtimeNative {
             case "aarch64", "arm64" -> "arm64";
             default -> throw new UnsupportedOperationException("Unsupported native platform");
         };
-        return "/natives/" + os + "-" + arch + "/";
+        // Packaged under the mixin package prefix (see realtime-native.gradle) so
+        // the classloader that loads this runtime can find the binaries.
+        return "/com/wiyuka/acceleratedrecoiling/natives/" + os + "-" + arch + "/";
     }
 
     private static native int version();

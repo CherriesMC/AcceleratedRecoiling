@@ -1,17 +1,13 @@
 package com.wiyuka.acceleratedrecoiling.natives.realtime.compat;
 
-import com.wiyuka.acceleratedrecoiling.AcceleratedRecoiling;
+import com.wiyuka.acceleratedrecoiling.ArLog;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.extensions.IBlockExtension;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
@@ -48,7 +44,7 @@ final class CollisionMethods {
 
             return true;
         } catch (RuntimeException | LinkageError e) {
-            AcceleratedRecoiling.LOGGER.warn("Could not check collision methods for {}; using vanilla collisions",
+            ArLog.LOGGER.warn("Could not check collision methods for {}; using vanilla collisions",
                     type.getName(), e);
             return false;
         }
@@ -91,7 +87,7 @@ final class CollisionMethods {
             var references = new HashMap<String, List<MethodInsnNode>>();
 
             for (var method : type.methods) {
-                if (!method.name.equals("pushable") && !method.name.equals("soft") && !method.name.equals("ladder")) {
+                if (!method.name.equals("pushable") && !method.name.equals("soft")) {
                     continue;
                 }
 
@@ -106,7 +102,7 @@ final class CollisionMethods {
 
             return Map.copyOf(references);
         } catch (IOException | RuntimeException | LinkageError e) {
-            AcceleratedRecoiling.LOGGER.warn("Could not read collision method references; using vanilla collisions", e);
+            ArLog.LOGGER.warn("Could not read collision method references; using vanilla collisions", e);
             return Map.of();
         }
     }
@@ -137,10 +133,5 @@ final class CollisionMethods {
     private static void soft(Entity entity) {
         entity.canBeCollidedWith(entity);
         entity.isSpectator();
-    }
-
-    private static void ladder(IBlockExtension block, BlockState state, LevelReader level,
-            BlockPos position, LivingEntity entity) {
-        block.isLadder(state, level, position, entity);
     }
 }

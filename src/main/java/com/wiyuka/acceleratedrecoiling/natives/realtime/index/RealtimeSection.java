@@ -4,10 +4,10 @@ import com.wiyuka.acceleratedrecoiling.natives.realtime.RealtimeNative;
 import com.wiyuka.acceleratedrecoiling.natives.realtime.compat.BatchedRules;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.phys.AABB;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
@@ -94,14 +94,19 @@ public final class RealtimeSection {
         }
     }
 
+    private final ArrayList<Entity> members = new ArrayList<>();
+
     private View view;
     private boolean dirty = true;
     private boolean softKnown;
     private int nonSoft;
-    private final boolean ordered = BatchedRules.orderedSections();
     private final IntArrayList stateChanges = new IntArrayList();
     private boolean[] stateQueued = new boolean[0];
     private long policyEpoch = Long.MIN_VALUE;
+
+    public boolean isEmpty() {
+        return members.isEmpty();
+    }
 
     public View currentView() {
         return view;
@@ -158,13 +163,12 @@ public final class RealtimeSection {
         }
     }
 
-    public boolean softOnly(EntitySection<?> section) {
+    public boolean softOnly() {
         if (!softKnown) {
             nonSoft = 0;
-            var iterator = section.getEntities().iterator();
 
-            while (iterator.hasNext()) {
-                if (!BatchedRules.soft(iterator.next().getClass())) {
+            for (Entity entity : members) {
+                if (!BatchedRules.soft(entity.getClass())) {
                     nonSoft++;
                 }
             }
@@ -180,69 +184,62 @@ public final class RealtimeSection {
             nonSoft++;
         }
 
-        if (shouldRebuildView(object)) {
-            dirty = true;
-            return;
+        if (object instanceof Entity entity) {
+            members.add(entity);
         }
 
-        Entity entity = (Entity) object;
-        int slot = view.count++;
-        view.liveCount++;
-        view.entities[slot] = entity;
-
-        ((IndexedEntity) entity).ar$bindSection(this, slot);
-        update(slot, entity.getBoundingBox());
+        dirty = true;
     }
 
-    private boolean shouldRebuildView(Object object) {
-        return !(object instanceof Entity)
-                || !ordered
-                || dirty
-                || view.pins != 0
-                || view.count == view.stride
-                || RealtimeNative.quantizeSection(view.count + 1) != view.quantized
-                || SpatialIndex.enabled(view.count + 1) == (view.spatial == null);
-    }
-
-    public void removed(Object entity) {
-        if (softKnown && !BatchedRules.soft(entity.getClass())) {
+    public void removed(Object object) {
+        if (softKnown && !BatchedRules.soft(object.getClass())) {
             nonSoft--;
         }
-        if (entity instanceof IndexedEntity indexed) {
-            int slot = indexed.ar$sectionSlot();
 
-            if (!ordered
-                    || dirty
-                    || view.pins != 0
-                    || indexed.ar$section() != this
-                    || slot < 0
-                    || slot >= view.count
-                    || view.entities[slot] != entity) {
-                dirty = true;
-            } else {
-                view.entities[slot] = null;
-                view.liveCount--;
-                clearBox(slot);
-
-                if (view.count > 32 && view.liveCount < view.count - view.count / 4) {
-                    dirty = true;
-                }
-            }
-            indexed.ar$unbindSection(this);
-        } else {
-            dirty = true;
+        if (object instanceof Entity entity) {
+            members.remove(entity);
         }
+
+        if (object instanceof IndexedEntity indexed && indexed.ar$section() == this) {
+            indexed.ar$unbindSection(this);
+        }
+
+        dirty = true;
     }
 
-    public View view(EntitySection<?> section) {
+    public void detachAll() {
+        if (view != null && view.pins == 0) {
+            for (int slot = 0; slot < view.count; slot++) {
+                Entity entity = view.entities[slot];
+                if (entity != null && ((IndexedEntity) entity).ar$section() == this) {
+                    ((IndexedEntity) entity).ar$unbindSection(this);
+                }
+            }
+        }
+
+        members.clear();
+        view = null;
+        dirty = true;
+    }
+
+    public View view() {
         if (!dirty) {
             return view;
         }
+
         View previous = view;
         boolean[] previousQueued = stateQueued;
-        var entries = section.getEntities().toArray();
 
-        int requiredCapacity = Math.addExact(entries.length, Math.max(1, entries.length / 4));
+        int count = members.size();
+        if (count == 0) {
+            view = null;
+            dirty = false;
+            stateQueued = new boolean[0];
+            stateChanges.clear();
+            return null;
+        }
+
+        int requiredCapacity = Math.addExact(count, Math.max(1, count / 4));
         int stride = 16;
 
         while (stride < requiredCapacity) {
@@ -255,14 +252,11 @@ public final class RealtimeSection {
         }
 
         var entities = new Entity[stride];
-        for (int slot = 0; slot < entries.length; slot++) {
-            if (!(entries[slot] instanceof Entity entity)) {
-                return null;
-            }
-            entities[slot] = entity;
+        for (int slot = 0; slot < count; slot++) {
+            entities[slot] = members.get(slot);
         }
 
-        boolean quantized = RealtimeNative.quantizeSection(entries.length);
+        boolean quantized = RealtimeNative.quantizeSection(count);
         int bytesPerEntity = ENTITY_FIELD_COUNT * Double.BYTES;
         if (quantized) {
             bytesPerEntity += BOUNDS_FIELDS.length * Integer.BYTES;
@@ -271,13 +265,13 @@ public final class RealtimeSection {
         ByteBuffer boxes = ByteBuffer.allocateDirect(Math.multiplyExact(stride, bytesPerEntity))
                 .order(ByteOrder.nativeOrder());
 
-        view = new View(entities, boxes, entries.length, quantized);
+        view = new View(entities, boxes, count, quantized);
 
         dirty = false;
         stateQueued = new boolean[entities.length];
         stateChanges.clear();
 
-        for (int slot = 0; slot < entries.length; slot++) {
+        for (int slot = 0; slot < count; slot++) {
             IndexedEntity indexed = (IndexedEntity) entities[slot];
             int oldSlot = indexed.ar$sectionSlot();
 
