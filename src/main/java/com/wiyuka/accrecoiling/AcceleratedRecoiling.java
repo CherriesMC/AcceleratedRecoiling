@@ -1,6 +1,9 @@
 package com.wiyuka.accrecoiling;
 
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
 
 /**
  * AcceleratedRecoiling - AABB entity collision optimization for LeavesMC.
@@ -26,16 +29,44 @@ public final class AcceleratedRecoiling extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-        boolean enableEntityCollision = getConfig().getBoolean("enable-entity-collision", true);
-        boolean fullBoundingBoxLadders = getConfig().getBoolean("full-bounding-box-ladders", false);
+        boolean enabled = true;
+        boolean enableEntityCollision = true;
+        boolean fullBoundingBoxLadders = false;
+        boolean fromCherries = false;
+        final String base = "optimizations.accelerated-recoiling.";
+
+        final File cherriesFile = new File("cherries.yml");
+        if (cherriesFile.isFile()) {
+            final YamlConfiguration cherries = YamlConfiguration.loadConfiguration(cherriesFile);
+            if (cherries.isConfigurationSection("optimizations.accelerated-recoiling")) {
+                enabled = cherries.getBoolean(base + "enabled", false);
+                enableEntityCollision = cherries.getBoolean(base + "enable-entity-collision", true);
+                fullBoundingBoxLadders = cherries.getBoolean(base + "full-bounding-box-ladders", false);
+                fromCherries = true;
+            }
+        }
+
+        if (!fromCherries) {
+            saveDefaultConfig();
+            enableEntityCollision = getConfig().getBoolean("enable-entity-collision", true);
+            fullBoundingBoxLadders = getConfig().getBoolean("full-bounding-box-ladders", false);
+        }
+
+        if (!enabled) {
+            enableEntityCollision = false;
+        }
 
         System.setProperty("acceleratedrecoiling.enableEntityCollision",
                 Boolean.toString(enableEntityCollision));
         System.setProperty("acceleratedrecoiling.fullBoundingBoxLadders",
                 Boolean.toString(fullBoundingBoxLadders));
 
-        getLogger().info("Enabled (entity-collision=" + enableEntityCollision
-                + ", full-bounding-box-ladders=" + fullBoundingBoxLadders + ")");
+        if (enabled) {
+            getLogger().info("Enabled from " + (fromCherries ? "cherries.yml" : "plugins/AcceleratedRecoiling/config.yml")
+                    + " (entity-collision=" + enableEntityCollision
+                    + ", full-bounding-box-ladders=" + fullBoundingBoxLadders + ")");
+        } else {
+            getLogger().info("Disabled by cherries.yml (optimizations.accelerated-recoiling.enabled=false)");
+        }
     }
 }
